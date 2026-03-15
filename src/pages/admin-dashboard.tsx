@@ -1,0 +1,173 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCard } from "@/components/stat-card";
+import { StatusBadge } from "@/components/status-badge";
+import { Users, CreditCard, Image as ImageIcon, Briefcase, ChevronRight, DollarSign, Clock } from "lucide-react";
+import { useStaff, useClients, usePayments } from "@/hooks/use-data";
+import { Link, useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+
+export default function AdminDashboard() {
+  const { data: staff, isLoading: loadingStaff } = useStaff();
+  const { data: clients, isLoading: loadingClients } = useClients();
+  const { data: payments, isLoading: loadingPayments } = usePayments();
+  const [, setLocation] = useLocation();
+  const userName = localStorage.getItem("user_name") || "Admin";
+
+  const totalRevenue = payments?.filter(p => p.paymentStatus === 'Paid').reduce((s, p) => s + p.amount, 0) ?? 0;
+  const pendingPayments = payments?.filter(p => p.paymentStatus === 'Pending').length ?? 0;
+  const uploadedGalleries = clients?.filter(c => c.photos.length > 0).length ?? 0;
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Welcome Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white p-7 shadow-lg border border-slate-700/50">
+        <div className="absolute right-0 top-0 p-6 opacity-5">
+          <Briefcase className="w-56 h-56" />
+        </div>
+        <div className="relative z-10">
+          <p className="text-slate-400 text-sm font-medium mb-1">Admin Portal</p>
+          <h1 className="text-3xl font-display font-bold">Good morning, {userName} 👋</h1>
+          <p className="text-slate-300 mt-2">Studio is running with <span className="text-white font-bold">{staff?.filter(s => s.status === 'Active').length ?? 0} active staff</span> and <span className="text-white font-bold">{pendingPayments} pending payments</span>.</p>
+        </div>
+      </div>
+
+      {/* Stat Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <StatCard title="Total Staff" value={loadingStaff ? "…" : staff?.length ?? 0} icon={Briefcase} colorScheme="violet" />
+        <StatCard title="Total Clients" value={loadingClients ? "…" : clients?.length ?? 0} icon={Users} colorScheme="blue" />
+        <StatCard title="Total Revenue" value={loadingPayments ? "…" : `₦${totalRevenue.toLocaleString()}`} icon={DollarSign} colorScheme="emerald"
+          trend={{ value: 8, label: "this month" }} />
+        <StatCard title="Pending Payments" value={loadingPayments ? "…" : pendingPayments} icon={Clock} colorScheme="amber" />
+        <StatCard title="Galleries Live" value={loadingClients ? "…" : uploadedGalleries} icon={ImageIcon} colorScheme="rose" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Recent Payments */}
+        <Card className="col-span-2 shadow-sm border-border/40">
+          <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50/50 border-b border-border/40">
+            <div>
+              <CardTitle className="text-xl font-display">Recent Payments</CardTitle>
+              <p className="text-sm text-muted-foreground mt-0.5">Latest client transactions.</p>
+            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/admin/payments" className="text-primary font-semibold gap-1 flex items-center">
+                View All <ChevronRight className="w-4 h-4" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            {loadingPayments ? (
+              <div className="space-y-3 p-5">{[1,2,3].map(i => <div key={i} className="h-12 bg-slate-100 rounded-lg animate-pulse" />)}</div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border/40 text-muted-foreground bg-slate-50/30">
+                    <th className="font-semibold text-left py-3 pl-6">Client</th>
+                    <th className="font-semibold text-left py-3">Staff</th>
+                    <th className="font-semibold text-left py-3">Amount</th>
+                    <th className="font-semibold text-left py-3">Status</th>
+                    <th className="font-semibold text-right py-3 pr-6">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/30">
+                  {payments?.slice(0, 6).map((p, i) => (
+                    <tr key={p.id} className={`hover:bg-slate-50/60 transition-colors ${i % 2 === 0 ? 'bg-white' : 'bg-muted/20'}`}>
+                      <td className="py-3.5 pl-6 font-semibold text-foreground">{p.clientName}</td>
+                      <td className="py-3.5 text-muted-foreground text-sm">{p.staffName}</td>
+                      <td className="py-3.5 font-bold text-foreground">₦{p.amount.toLocaleString()}</td>
+                      <td className="py-3.5"><StatusBadge status={p.paymentStatus} /></td>
+                      <td className="py-3.5 text-right pr-6 text-muted-foreground text-sm">
+                        {new Date(p.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Staff Directory */}
+        <Card className="shadow-sm border-border/40">
+          <CardHeader className="pb-4 bg-slate-50/50 border-b border-border/40">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-xl font-display">Team</CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/admin/staff" className="text-primary text-sm font-semibold">Manage</Link>
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">Active studio members.</p>
+          </CardHeader>
+          <CardContent className="p-5 space-y-4">
+            {loadingStaff ? (
+              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-14 bg-slate-100 rounded-xl animate-pulse" />)}</div>
+            ) : (
+              staff?.slice(0, 5).map(member => (
+                <div key={member.id} className="flex items-center gap-3">
+                  <div className={`h-10 w-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 shadow-sm
+                    ${member.status === 'Active' ? 'bg-gradient-to-br from-violet-100 to-indigo-100 text-violet-700 border border-violet-200/50' : 'bg-slate-100 text-slate-500'}`}>
+                    {member.name.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">{member.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{member.email}</p>
+                  </div>
+                  <StatusBadge status={member.status} />
+                </div>
+              ))
+            )}
+            <Button variant="outline" className="w-full mt-2 bg-white" asChild>
+              <Link href="/admin/staff">View All Staff</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Client Activity Overview */}
+      <Card className="shadow-sm border-border/40">
+        <CardHeader className="pb-4 bg-slate-50/50 border-b border-border/40 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-xl font-display">Recent Client Activity</CardTitle>
+            <p className="text-sm text-muted-foreground mt-0.5">Latest client records and order statuses.</p>
+          </div>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/staff/clients" className="text-primary font-semibold gap-1 flex items-center">
+              All Records <ChevronRight className="w-4 h-4" />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0">
+          {loadingClients ? (
+            <div className="space-y-3 p-5">{[1,2,3].map(i => <div key={i} className="h-12 bg-slate-100 rounded-lg animate-pulse" />)}</div>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/40 text-muted-foreground bg-slate-50/30">
+                  <th className="font-semibold text-left py-3 pl-6">Client</th>
+                  <th className="font-semibold text-left py-3">Staff</th>
+                  <th className="font-semibold text-left py-3">Format</th>
+                  <th className="font-semibold text-left py-3">Order</th>
+                  <th className="font-semibold text-left py-3">Payment</th>
+                  <th className="font-semibold text-right py-3 pr-6">Price</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/30">
+                {clients?.slice(0, 5).map((c, i) => (
+                  <tr key={c.id} className={`hover:bg-slate-50/60 transition-colors cursor-pointer ${i % 2 === 0 ? 'bg-white' : 'bg-muted/20'}`}
+                    onClick={() => setLocation(`/staff/clients/${c.id}`)}>
+                    <td className="py-3.5 pl-6 font-semibold text-foreground">{c.clientName}</td>
+                    <td className="py-3.5 text-muted-foreground text-sm">{c.staffName}</td>
+                    <td className="py-3.5"><StatusBadge status={c.photoFormat} /></td>
+                    <td className="py-3.5"><StatusBadge status={c.orderStatus} /></td>
+                    <td className="py-3.5"><StatusBadge status={c.paymentStatus} /></td>
+                    <td className="py-3.5 text-right pr-6 font-bold text-foreground">₦{c.price.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
